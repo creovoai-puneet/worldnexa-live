@@ -1,0 +1,16 @@
+# Dependencies & build output
+node_modules/
+dist/
+server.js
+
+# Secrets & local environment files (NEVER commit real keys!)
+.env
+.env.local
+.env.*.local
+*.jks
+*.keystore
+keystore.properties
+
+# Logs & OS files
+*.log
+.DS_Store

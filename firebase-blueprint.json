@@ -1,0 +1,394 @@
+{
+  "entities": {
+    "UserPrivate": {
+      "title": "UserPrivate",
+      "description": "Private user account record isolating PII such as email and phone.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "displayName": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "email": { "type": "string", "format": "email", "maxLength": 160 },
+        "phone": { "type": "string", "maxLength": 32 },
+        "accountType": { "type": "string", "enum": ["buyer", "seller", "client", "freelancer", "manufacturer", "supplier", "company"] },
+        "country": { "type": "string", "maxLength": 80 },
+        "currency": { "type": "string", "enum": ["USD", "EUR", "GBP", "INR", "AED", "SGD", "JPY"] },
+        "bio": { "type": "string", "maxLength": 1000 },
+        "skills": { "type": "array", "description": "Up to 12 skill tags" },
+        "companyId": { "type": "string", "maxLength": 128 },
+        "plan": { "type": "string", "enum": ["free", "pro", "enterprise"] },
+        "suspended": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "displayName", "email", "accountType", "country", "currency", "plan", "suspended", "createdAt", "updatedAt"]
+    },
+    "PublicProfile": {
+      "title": "PublicProfile",
+      "description": "Public directory profile without PII (no email, phone, or private address).",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "displayName": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "accountType": { "type": "string", "enum": ["buyer", "seller", "client", "freelancer", "manufacturer", "supplier", "company"] },
+        "country": { "type": "string", "maxLength": 80 },
+        "headline": { "type": "string", "maxLength": 160 },
+        "companyName": { "type": "string", "maxLength": 120 },
+        "skills": { "type": "array", "description": "Up to 12 skill tags" },
+        "plan": { "type": "string", "enum": ["free", "pro", "enterprise"] },
+        "ratingAvg": { "type": "number" },
+        "reviewCount": { "type": "number" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "displayName", "accountType", "country", "plan", "ratingAvg", "reviewCount", "updatedAt"]
+    },
+    "Company": {
+      "title": "Company",
+      "description": "Registered business profile for companies, manufacturers, suppliers, and agencies.",
+      "type": "object",
+      "properties": {
+        "companyId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "industry": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "country": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "city": { "type": "string", "maxLength": 80 },
+        "website": { "type": "string", "maxLength": 240 },
+        "description": { "type": "string", "minLength": 10, "maxLength": 2000 },
+        "businessType": { "type": "string", "enum": ["manufacturer", "supplier", "exporter", "agency", "enterprise"] },
+        "yearFounded": { "type": "number" },
+        "employeeRange": { "type": "string", "maxLength": 40 },
+        "certifications": { "type": "array", "description": "Up to 10 certifications" },
+        "verified": { "type": "boolean" },
+        "featured": { "type": "boolean" },
+        "status": { "type": "string", "enum": ["active", "flagged", "suspended"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["companyId", "ownerId", "name", "industry", "country", "description", "businessType", "verified", "featured", "status", "createdAt", "updatedAt"]
+    },
+    "Product": {
+      "title": "Product",
+      "description": "Global B2B product marketplace listing.",
+      "type": "object",
+      "properties": {
+        "productId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "sellerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "companyId": { "type": "string", "maxLength": 128 },
+        "sellerName": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "title": { "type": "string", "minLength": 3, "maxLength": 140 },
+        "category": { "type": "string", "minLength": 2, "maxLength": 60 },
+        "description": { "type": "string", "minLength": 10, "maxLength": 2400 },
+        "price": { "type": "number" },
+        "currency": { "type": "string", "enum": ["USD", "EUR", "GBP", "INR", "AED", "SGD", "JPY"] },
+        "moq": { "type": "number" },
+        "unit": { "type": "string", "maxLength": 30 },
+        "stock": { "type": "number" },
+        "originCountry": { "type": "string", "maxLength": 80 },
+        "imageKey": { "type": "string", "maxLength": 240 },
+        "featured": { "type": "boolean" },
+        "status": { "type": "string", "enum": ["active", "paused", "flagged", "removed"] },
+        "ratingAvg": { "type": "number" },
+        "reviewCount": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["productId", "sellerId", "sellerName", "title", "category", "description", "price", "currency", "moq", "unit", "stock", "originCountry", "featured", "status", "ratingAvg", "reviewCount", "createdAt", "updatedAt"]
+    },
+    "Service": {
+      "title": "Service",
+      "description": "Professional business or technical service listing.",
+      "type": "object",
+      "properties": {
+        "serviceId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "providerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "companyId": { "type": "string", "maxLength": 128 },
+        "providerName": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "title": { "type": "string", "minLength": 3, "maxLength": 140 },
+        "category": { "type": "string", "minLength": 2, "maxLength": 60 },
+        "description": { "type": "string", "minLength": 10, "maxLength": 2400 },
+        "price": { "type": "number" },
+        "currency": { "type": "string", "enum": ["USD", "EUR", "GBP", "INR", "AED", "SGD", "JPY"] },
+        "billingModel": { "type": "string", "enum": ["fixed", "hourly", "monthly"] },
+        "deliveryDays": { "type": "number" },
+        "location": { "type": "string", "maxLength": 80 },
+        "imageKey": { "type": "string", "maxLength": 240 },
+        "featured": { "type": "boolean" },
+        "status": { "type": "string", "enum": ["active", "paused", "flagged", "removed"] },
+        "ratingAvg": { "type": "number" },
+        "reviewCount": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["serviceId", "providerId", "providerName", "title", "category", "description", "price", "currency", "billingModel", "deliveryDays", "location", "featured", "status", "ratingAvg", "reviewCount", "createdAt", "updatedAt"]
+    },
+    "Job": {
+      "title": "Job",
+      "description": "International job and recruitment posting.",
+      "type": "object",
+      "properties": {
+        "jobId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "employerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "companyId": { "type": "string", "maxLength": 128 },
+        "companyName": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "title": { "type": "string", "minLength": 3, "maxLength": 140 },
+        "department": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "location": { "type": "string", "minLength": 2, "maxLength": 100 },
+        "remoteType": { "type": "string", "enum": ["remote", "hybrid", "onsite"] },
+        "employmentType": { "type": "string", "enum": ["full-time", "contract", "part-time"] },
+        "salaryMin": { "type": "number" },
+        "salaryMax": { "type": "number" },
+        "currency": { "type": "string", "enum": ["USD", "EUR", "GBP", "INR", "AED", "SGD", "JPY"] },
+        "description": { "type": "string", "minLength": 10, "maxLength": 2400 },
+        "requirements": { "type": "string", "maxLength": 1600 },
+        "status": { "type": "string", "enum": ["open", "closed", "flagged"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["jobId", "employerId", "companyName", "title", "department", "location", "remoteType", "employmentType", "salaryMin", "salaryMax", "currency", "description", "status", "createdAt", "updatedAt"]
+    },
+    "JobApplication": {
+      "title": "JobApplication",
+      "description": "Candidate application to an international job posting.",
+      "type": "object",
+      "properties": {
+        "applicationId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "jobId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "jobTitle": { "type": "string", "maxLength": 140 },
+        "employerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "applicantId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "applicantName": { "type": "string", "minLength": 2, "maxLength": 100 },
+        "coverNote": { "type": "string", "minLength": 10, "maxLength": 2000 },
+        "portfolioUrl": { "type": "string", "maxLength": 240 },
+        "status": { "type": "string", "enum": ["submitted", "shortlisted", "interviewing", "rejected", "hired"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["applicationId", "jobId", "jobTitle", "employerId", "applicantId", "applicantName", "coverNote", "status", "createdAt", "updatedAt"]
+    },
+    "FreelanceProject": {
+      "title": "FreelanceProject",
+      "description": "Client project open for freelancer bidding.",
+      "type": "object",
+      "properties": {
+        "projectId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "clientId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "clientName": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "title": { "type": "string", "minLength": 3, "maxLength": 140 },
+        "category": { "type": "string", "minLength": 2, "maxLength": 60 },
+        "description": { "type": "string", "minLength": 10, "maxLength": 2400 },
+        "budgetMin": { "type": "number" },
+        "budgetMax": { "type": "number" },
+        "currency": { "type": "string", "enum": ["USD", "EUR", "GBP", "INR", "AED", "SGD", "JPY"] },
+        "deadline": { "type": "string", "maxLength": 40 },
+        "skills": { "type": "array", "description": "Up to 10 required skills" },
+        "status": { "type": "string", "enum": ["open", "awarded", "completed", "cancelled", "flagged"] },
+        "awardedFreelancerId": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["projectId", "clientId", "clientName", "title", "category", "description", "budgetMin", "budgetMax", "currency", "status", "createdAt", "updatedAt"]
+    },
+    "Bid": {
+      "title": "Bid",
+      "description": "Freelancer proposal and bid on a project.",
+      "type": "object",
+      "properties": {
+        "bidId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "projectId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "projectTitle": { "type": "string", "maxLength": 140 },
+        "clientId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "freelancerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "freelancerName": { "type": "string", "minLength": 2, "maxLength": 100 },
+        "amount": { "type": "number" },
+        "currency": { "type": "string", "enum": ["USD", "EUR", "GBP", "INR", "AED", "SGD", "JPY"] },
+        "deliveryDays": { "type": "number" },
+        "proposal": { "type": "string", "minLength": 10, "maxLength": 2000 },
+        "status": { "type": "string", "enum": ["pending", "accepted", "rejected", "withdrawn"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["bidId", "projectId", "projectTitle", "clientId", "freelancerId", "freelancerName", "amount", "currency", "deliveryDays", "proposal", "status", "createdAt", "updatedAt"]
+    },
+    "Partnership": {
+      "title": "Partnership",
+      "description": "Strategic business partnership, joint venture, or distribution opportunity.",
+      "type": "object",
+      "properties": {
+        "partnershipId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "companyId": { "type": "string", "maxLength": 128 },
+        "companyName": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "title": { "type": "string", "minLength": 3, "maxLength": 140 },
+        "partnershipType": { "type": "string", "enum": ["joint-venture", "distribution", "oem-odm", "investment", "strategic-alliance"] },
+        "region": { "type": "string", "minLength": 2, "maxLength": 100 },
+        "investmentRange": { "type": "string", "maxLength": 80 },
+        "currency": { "type": "string", "enum": ["USD", "EUR", "GBP", "INR", "AED", "SGD", "JPY"] },
+        "description": { "type": "string", "minLength": 10, "maxLength": 2400 },
+        "imageKey": { "type": "string", "maxLength": 240 },
+        "status": { "type": "string", "enum": ["open", "in-review", "closed", "flagged"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["partnershipId", "ownerId", "companyName", "title", "partnershipType", "region", "investmentRange", "currency", "description", "status", "createdAt", "updatedAt"]
+    },
+    "Order": {
+      "title": "Order",
+      "description": "Buyer order or service booking linked to buyer and seller.",
+      "type": "object",
+      "properties": {
+        "orderId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "buyerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "buyerName": { "type": "string", "minLength": 2, "maxLength": 100 },
+        "sellerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "itemType": { "type": "string", "enum": ["product", "service"] },
+        "itemId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "itemTitle": { "type": "string", "minLength": 2, "maxLength": 140 },
+        "quantity": { "type": "number" },
+        "unitPrice": { "type": "number" },
+        "totalAmount": { "type": "number" },
+        "currency": { "type": "string", "enum": ["USD", "EUR", "GBP", "INR", "AED", "SGD", "JPY"] },
+        "shippingNote": { "type": "string", "maxLength": 400 },
+        "paymentProvider": { "type": "string", "enum": ["razorpay_pending", "invoice_request"] },
+        "paymentOrderId": { "type": "string", "maxLength": 128 },
+        "status": { "type": "string", "enum": ["pending_payment", "confirmed", "shipped", "delivered", "cancelled"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["orderId", "buyerId", "buyerName", "sellerId", "itemType", "itemId", "itemTitle", "quantity", "unitPrice", "totalAmount", "currency", "paymentProvider", "status", "createdAt", "updatedAt"]
+    },
+    "MessageThread": {
+      "title": "MessageThread",
+      "description": "Two-party conversation thread scoped strictly to its two participants.",
+      "type": "object",
+      "properties": {
+        "threadId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "participantIds": { "type": "array", "description": "Exactly 2 participant UIDs" },
+        "participantNames": { "type": "object" },
+        "subject": { "type": "string", "minLength": 2, "maxLength": 140 },
+        "relatedType": { "type": "string", "enum": ["product", "service", "job", "project", "partnership", "company", "general"] },
+        "relatedId": { "type": "string", "maxLength": 128 },
+        "lastMessage": { "type": "string", "maxLength": 240 },
+        "lastSenderId": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["threadId", "participantIds", "subject", "relatedType", "lastMessage", "lastSenderId", "createdAt", "updatedAt"]
+    },
+    "MessageItem": {
+      "title": "MessageItem",
+      "description": "Single message inside a conversation thread.",
+      "type": "object",
+      "properties": {
+        "messageId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "senderId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "senderName": { "type": "string", "minLength": 2, "maxLength": 100 },
+        "body": { "type": "string", "minLength": 1, "maxLength": 2000 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["messageId", "senderId", "senderName", "body", "createdAt"]
+    },
+    "Notification": {
+      "title": "Notification",
+      "description": "User-scoped notification record.",
+      "type": "object",
+      "properties": {
+        "notificationId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "senderId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "body": { "type": "string", "minLength": 2, "maxLength": 400 },
+        "type": { "type": "string", "enum": ["order", "bid", "application", "message", "review", "moderation", "system"] },
+        "read": { "type": "boolean" },
+        "linkPath": { "type": "string", "maxLength": 160 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["notificationId", "userId", "senderId", "title", "body", "type", "read", "createdAt", "updatedAt"]
+    },
+    "Review": {
+      "title": "Review",
+      "description": "Review and star rating for a product, service, company, or user.",
+      "type": "object",
+      "properties": {
+        "reviewId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "targetType": { "type": "string", "enum": ["product", "service", "company", "user"] },
+        "targetId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "authorId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "authorName": { "type": "string", "minLength": 2, "maxLength": 100 },
+        "rating": { "type": "number" },
+        "comment": { "type": "string", "minLength": 5, "maxLength": 1200 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["reviewId", "targetType", "targetId", "authorId", "authorName", "rating", "comment", "createdAt", "updatedAt"]
+    },
+    "Report": {
+      "title": "Report",
+      "description": "Moderation and spam report submitted by a user and reviewed by admins.",
+      "type": "object",
+      "properties": {
+        "reportId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "reporterId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "targetType": { "type": "string", "enum": ["product", "service", "job", "project", "partnership", "company", "user", "review"] },
+        "targetId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "targetTitle": { "type": "string", "maxLength": 140 },
+        "reason": { "type": "string", "enum": ["spam", "fraud", "counterfeit", "harassment", "inappropriate", "other"] },
+        "details": { "type": "string", "minLength": 5, "maxLength": 1200 },
+        "status": { "type": "string", "enum": ["open", "reviewing", "resolved", "dismissed"] },
+        "adminNote": { "type": "string", "maxLength": 600 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["reportId", "reporterId", "targetType", "targetId", "reason", "details", "status", "createdAt", "updatedAt"]
+    },
+    "Subscription": {
+      "title": "Subscription",
+      "description": "Premium subscription checkout intent and verified status.",
+      "type": "object",
+      "properties": {
+        "subscriptionId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "plan": { "type": "string", "enum": ["pro", "enterprise"] },
+        "billingCycle": { "type": "string", "enum": ["monthly", "annual"] },
+        "amount": { "type": "number" },
+        "currency": { "type": "string", "enum": ["USD", "EUR", "GBP", "INR", "AED", "SGD", "JPY"] },
+        "paymentProvider": { "type": "string", "enum": ["razorpay"] },
+        "razorpayOrderId": { "type": "string", "maxLength": 128 },
+        "status": { "type": "string", "enum": ["pending_config", "pending_payment", "active", "cancelled"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["subscriptionId", "userId", "plan", "billingCycle", "amount", "currency", "paymentProvider", "status", "createdAt", "updatedAt"]
+    },
+    "AdminMarker": {
+      "title": "AdminMarker",
+      "description": "Trusted marker granting admin privileges to a UID.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "grantedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "grantedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": { "schema": { "$ref": "#/entities/UserPrivate" }, "description": "Private user accounts and PII" },
+    "/publicProfiles/{userId}": { "schema": { "$ref": "#/entities/PublicProfile" }, "description": "Public directory profiles" },
+    "/companies/{companyId}": { "schema": { "$ref": "#/entities/Company" }, "description": "Registered companies and business profiles" },
+    "/products/{productId}": { "schema": { "$ref": "#/entities/Product" }, "description": "Product marketplace listings" },
+    "/services/{serviceId}": { "schema": { "$ref": "#/entities/Service" }, "description": "Services marketplace listings" },
+    "/jobs/{jobId}": { "schema": { "$ref": "#/entities/Job" }, "description": "International job postings" },
+    "/jobApplications/{applicationId}": { "schema": { "$ref": "#/entities/JobApplication" }, "description": "Job applications scoped to applicant and employer" },
+    "/projects/{projectId}": { "schema": { "$ref": "#/entities/FreelanceProject" }, "description": "Freelance projects open for bidding" },
+    "/bids/{bidId}": { "schema": { "$ref": "#/entities/Bid" }, "description": "Freelance project bids scoped to client and freelancer" },
+    "/partnerships/{partnershipId}": { "schema": { "$ref": "#/entities/Partnership" }, "description": "Business partnership opportunities" },
+    "/orders/{orderId}": { "schema": { "$ref": "#/entities/Order" }, "description": "Orders scoped to buyer and seller" },
+    "/threads/{threadId}": { "schema": { "$ref": "#/entities/MessageThread" }, "description": "Two-party messaging threads" },
+    "/threads/{threadId}/messages/{messageId}": { "schema": { "$ref": "#/entities/MessageItem" }, "description": "Messages inside a parent thread" },
+    "/notifications/{notificationId}": { "schema": { "$ref": "#/entities/Notification" }, "description": "User-scoped notifications" },
+    "/reviews/{reviewId}": { "schema": { "$ref": "#/entities/Review" }, "description": "Reviews and ratings" },
+    "/reports/{reportId}": { "schema": { "$ref": "#/entities/Report" }, "description": "Abuse and spam moderation reports" },
+    "/subscriptions/{subscriptionId}": { "schema": { "$ref": "#/entities/Subscription" }, "description": "Subscription checkout intents and status" },
+    "/admins/{uid}": { "schema": { "$ref": "#/entities/AdminMarker" }, "description": "Trusted admin allowlist markers" }
+  }
+}

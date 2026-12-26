@@ -1,0 +1,37 @@
+# Render Blueprint for WORLDNEXA (Free Tier - $0/month, no credit card required).
+# Docs: https://render.com/docs/blueprint-spec
+services:
+  - type: web
+    name: worldnexa
+    runtime: node
+    plan: free
+    region: singapore
+    autoDeploy: true
+    buildCommand: npm install && npm run build
+    startCommand: npm start
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: RAZORPAY_ENABLED
+        value: "true"
+      - key: RAZORPAY_MODE
+        value: live
+      # Keep false until live public webhook delivery & Neon persistence are verified.
+      - key: RAZORPAY_LIVE_VERIFIED
+        value: "false"
+      # Set these secrets strictly in the Render Dashboard (never commit values to Git).
+      - key: DATABASE_URL
+        sync: false
+      - key: RAZORPAY_KEY_ID
+        sync: false
+      - key: RAZORPAY_KEY_SECRET
+        sync: false
+      - key: RAZORPAY_WEBHOOK_SECRET
+        sync: false
+      # Set to your deployed Render HTTPS URL (e.g. https://worldnexa.onrender.com)
+      - key: APP_URL
+        sync: false
+      # Comma-separated exact origins allowed for browser API CORS (no trailing slash)
+      - key: ALLOWED_ORIGINS
+        sync: false
