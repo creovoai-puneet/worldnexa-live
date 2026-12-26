@@ -363,7 +363,7 @@ ${routes
   app.get('/api/config', (_req, res) => {
     const cfg = getRazorpayConfig();
     res.json({
-      dataMode: 'local',
+      dataMode: 'firebase',
       paymentMode: cfg.configured ? cfg.mode : 'unconfigured',
       defaultLanguage: 'en',
       baseCurrency: 'USD',

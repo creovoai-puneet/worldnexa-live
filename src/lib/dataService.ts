@@ -1,4 +1,15 @@
-import { doc, getDoc, serverTimestamp, setDoc } from 'firebase/firestore';
+import {
+  collection,
+  doc,
+  getDoc,
+  getDocs,
+  limit,
+  query,
+  serverTimestamp,
+  setDoc,
+  where,
+  type QueryConstraint,
+} from 'firebase/firestore';
 import { auth, db } from './firebase';
 import { readLocalDb, resetLocalDb, writeLocalDb } from './localStore';
 import { linkExistingMarketplaceProfile } from './profileLinking';
@@ -293,41 +304,139 @@ export async function upsertUserOnboarding(
   return record;
 }
 
-// ---- Public Catalog Queries ----
+// ---- Firestore Global Sync Helpers (Strictly aligned with firestore.rules) ----
+function tsToIso(value: unknown): string {
+  if (value && typeof value === 'object' && 'toDate' in value && typeof (value as { toDate: () => Date }).toDate === 'function') {
+    try {
+      return (value as { toDate: () => Date }).toDate().toISOString();
+    } catch {
+      return nowIso();
+    }
+  }
+  return typeof value === 'string' && value.length > 0 ? value : nowIso();
+}
+
+function mergeById<T>(cloudItems: T[], localItems: T[], getId: (item: T) => string, maxCount: number): T[] {
+  const seen = new Set<string>();
+  const out: T[] = [];
+  for (const item of [...cloudItems, ...localItems]) {
+    const id = getId(item);
+    if (!id || seen.has(id)) continue;
+    seen.add(id);
+    out.push(item);
+    if (out.length >= maxCount) break;
+  }
+  return out;
+}
+
+async function fetchPublicDocs<T>(
+  collectionName: string,
+  constraints: QueryConstraint[],
+  maxCount: number,
+  normalize: (raw: Record<string, unknown>, id: string) => T
+): Promise<T[]> {
+  try {
+    const q = query(collection(db, collectionName), ...constraints, limit(maxCount));
+    const snap = await getDocs(q);
+    return snap.docs.map((d) => normalize(d.data() as Record<string, unknown>, d.id));
+  } catch {
+    return [];
+  }
+}
+
+async function persistPublicDoc(
+  collectionName: string,
+  docId: string,
+  expectedOwnerId: string,
+  payload: Record<string, unknown>
+): Promise<boolean> {
+  const fbUser = auth.currentUser;
+  if (!fbUser || fbUser.uid !== expectedOwnerId || !fbUser.emailVerified) {
+    return false;
+  }
+  try {
+    await setDoc(doc(db, collectionName, docId), stripUndefinedFields(payload));
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+// ---- Public Catalog Queries (Live Firestore merged ahead of starter catalog) ----
 export async function fetchProducts(maxCount = 50): Promise<Product[]> {
-  return readLocalDb()
-    .products.filter((p) => p.status === 'active')
-    .slice(0, maxCount);
+  const local = readLocalDb().products.filter((p) => p.status === 'active');
+  const cloud = await fetchPublicDocs<Product>('products', [where('status', '==', 'active')], maxCount, (d, id) => ({
+    ...(d as unknown as Product),
+    productId: typeof d.productId === 'string' ? d.productId : id,
+    createdAt: tsToIso(d.createdAt),
+    updatedAt: tsToIso(d.updatedAt),
+  }));
+  return mergeById(cloud, local, (p) => p.productId, maxCount);
 }
 
 export async function fetchServices(maxCount = 50): Promise<Service[]> {
-  return readLocalDb()
-    .services.filter((s) => s.status === 'active')
-    .slice(0, maxCount);
+  const local = readLocalDb().services.filter((s) => s.status === 'active');
+  const cloud = await fetchPublicDocs<Service>('services', [where('status', '==', 'active')], maxCount, (d, id) => ({
+    ...(d as unknown as Service),
+    serviceId: typeof d.serviceId === 'string' ? d.serviceId : id,
+    createdAt: tsToIso(d.createdAt),
+    updatedAt: tsToIso(d.updatedAt),
+  }));
+  return mergeById(cloud, local, (s) => s.serviceId, maxCount);
 }
 
 export async function fetchJobs(maxCount = 50): Promise<Job[]> {
-  return readLocalDb()
-    .jobs.filter((j) => j.status === 'open')
-    .slice(0, maxCount);
+  const local = readLocalDb().jobs.filter((j) => j.status === 'open');
+  const cloud = await fetchPublicDocs<Job>('jobs', [where('status', '==', 'open')], maxCount, (d, id) => ({
+    ...(d as unknown as Job),
+    jobId: typeof d.jobId === 'string' ? d.jobId : id,
+    createdAt: tsToIso(d.createdAt),
+    updatedAt: tsToIso(d.updatedAt),
+  }));
+  return mergeById(cloud, local, (j) => j.jobId, maxCount);
 }
 
 export async function fetchProjects(maxCount = 50): Promise<FreelanceProject[]> {
-  return readLocalDb()
-    .projects.filter((p) => ['open', 'awarded', 'completed'].includes(p.status))
-    .slice(0, maxCount);
+  const local = readLocalDb().projects.filter((p) => ['open', 'awarded', 'completed'].includes(p.status));
+  const cloud = await fetchPublicDocs<FreelanceProject>(
+    'projects',
+    [where('status', 'in', ['open', 'awarded', 'completed'])],
+    maxCount,
+    (d, id) => ({
+      ...(d as unknown as FreelanceProject),
+      projectId: typeof d.projectId === 'string' ? d.projectId : id,
+      createdAt: tsToIso(d.createdAt),
+      updatedAt: tsToIso(d.updatedAt),
+    })
+  );
+  return mergeById(cloud, local, (p) => p.projectId, maxCount);
 }
 
 export async function fetchPartnerships(maxCount = 50): Promise<Partnership[]> {
-  return readLocalDb()
-    .partnerships.filter((p) => ['open', 'in-review'].includes(p.status))
-    .slice(0, maxCount);
+  const local = readLocalDb().partnerships.filter((p) => ['open', 'in-review'].includes(p.status));
+  const cloud = await fetchPublicDocs<Partnership>(
+    'partnerships',
+    [where('status', 'in', ['open', 'in-review'])],
+    maxCount,
+    (d, id) => ({
+      ...(d as unknown as Partnership),
+      partnershipId: typeof d.partnershipId === 'string' ? d.partnershipId : id,
+      createdAt: tsToIso(d.createdAt),
+      updatedAt: tsToIso(d.updatedAt),
+    })
+  );
+  return mergeById(cloud, local, (p) => p.partnershipId, maxCount);
 }
 
 export async function fetchCompanies(maxCount = 50): Promise<Company[]> {
-  return readLocalDb()
-    .companies.filter((c) => c.status === 'active')
-    .slice(0, maxCount);
+  const local = readLocalDb().companies.filter((c) => c.status === 'active');
+  const cloud = await fetchPublicDocs<Company>('companies', [where('status', '==', 'active')], maxCount, (d, id) => ({
+    ...(d as unknown as Company),
+    companyId: typeof d.companyId === 'string' ? d.companyId : id,
+    createdAt: tsToIso(d.createdAt),
+    updatedAt: tsToIso(d.updatedAt),
+  }));
+  return mergeById(cloud, local, (c) => c.companyId, maxCount);
 }
 
 export async function fetchReviewsForTarget(targetType: Review['targetType'], targetId: string): Promise<Review[]> {
@@ -335,7 +444,7 @@ export async function fetchReviewsForTarget(targetType: Review['targetType'], ta
 }
 
 export async function fetchPublicProfiles(maxCount = 30): Promise<PublicProfile[]> {
-  return readLocalDb()
+  const local = readLocalDb()
     .users.slice(0, maxCount)
     .map((u) => ({
       uid: u.uid,
@@ -348,16 +457,22 @@ export async function fetchPublicProfiles(maxCount = 30): Promise<PublicProfile[
       reviewCount: 0,
       updatedAt: u.updatedAt,
     }));
+  const cloud = await fetchPublicDocs<PublicProfile>('publicProfiles', [], maxCount, (d, id) => ({
+    ...(d as unknown as PublicProfile),
+    uid: typeof d.uid === 'string' ? d.uid : id,
+    updatedAt: tsToIso(d.updatedAt),
+  }));
+  return mergeById(cloud, local, (u) => u.uid, maxCount);
 }
 
-// ---- Create Operations ----
+// ---- Create Operations (Local + Live Worldwide Firestore Sync) ----
 export async function createCompany(
   ownerId: string,
   payload: Omit<Company, 'companyId' | 'ownerId' | 'verified' | 'featured' | 'status' | 'createdAt' | 'updatedAt'>
 ): Promise<string> {
-  const db = readLocalDb();
+  const localDb = readLocalDb();
   const companyId = makeId('co');
-  db.companies.unshift({
+  const record: Company = {
     companyId,
     ownerId,
     name: payload.name.trim().slice(0, 120),
@@ -375,8 +490,29 @@ export async function createCompany(
     status: 'active',
     createdAt: nowIso(),
     updatedAt: nowIso(),
+  };
+  localDb.companies.unshift(record);
+  writeLocalDb(localDb);
+
+  await persistPublicDoc('companies', companyId, ownerId, {
+    companyId: record.companyId,
+    ownerId: record.ownerId,
+    name: record.name,
+    industry: record.industry,
+    country: record.country,
+    city: record.city || undefined,
+    website: record.website || undefined,
+    description: record.description,
+    businessType: record.businessType,
+    yearFounded: record.yearFounded,
+    employeeRange: record.employeeRange || undefined,
+    certifications: record.certifications && record.certifications.length > 0 ? record.certifications : undefined,
+    verified: false,
+    featured: false,
+    status: 'active',
+    createdAt: serverTimestamp(),
+    updatedAt: serverTimestamp(),
   });
-  writeLocalDb(db);
   return companyId;
 }
 
@@ -384,9 +520,9 @@ export async function createProduct(
   sellerId: string,
   payload: Omit<Product, 'productId' | 'sellerId' | 'featured' | 'status' | 'ratingAvg' | 'reviewCount' | 'createdAt' | 'updatedAt'>
 ): Promise<string> {
-  const db = readLocalDb();
+  const localDb = readLocalDb();
   const productId = makeId('prod');
-  db.products.unshift({
+  const record: Product = {
     productId,
     sellerId,
     companyId: payload.companyId || '',
@@ -407,8 +543,32 @@ export async function createProduct(
     reviewCount: 0,
     createdAt: nowIso(),
     updatedAt: nowIso(),
+  };
+  localDb.products.unshift(record);
+  writeLocalDb(localDb);
+
+  await persistPublicDoc('products', productId, sellerId, {
+    productId: record.productId,
+    sellerId: record.sellerId,
+    companyId: record.companyId || undefined,
+    sellerName: record.sellerName,
+    title: record.title,
+    category: record.category,
+    description: record.description,
+    price: record.price,
+    currency: record.currency,
+    moq: record.moq,
+    unit: record.unit,
+    stock: record.stock,
+    originCountry: record.originCountry,
+    imageKey: record.imageKey || undefined,
+    featured: false,
+    status: 'active',
+    ratingAvg: 0,
+    reviewCount: 0,
+    createdAt: serverTimestamp(),
+    updatedAt: serverTimestamp(),
   });
-  writeLocalDb(db);
   return productId;
 }
 
@@ -416,9 +576,9 @@ export async function createService(
   providerId: string,
   payload: Omit<Service, 'serviceId' | 'providerId' | 'featured' | 'status' | 'ratingAvg' | 'reviewCount' | 'createdAt' | 'updatedAt'>
 ): Promise<string> {
-  const db = readLocalDb();
+  const localDb = readLocalDb();
   const serviceId = makeId('srv');
-  db.services.unshift({
+  const record: Service = {
     serviceId,
     providerId,
     companyId: payload.companyId || '',
@@ -438,8 +598,31 @@ export async function createService(
     reviewCount: 0,
     createdAt: nowIso(),
     updatedAt: nowIso(),
+  };
+  localDb.services.unshift(record);
+  writeLocalDb(localDb);
+
+  await persistPublicDoc('services', serviceId, providerId, {
+    serviceId: record.serviceId,
+    providerId: record.providerId,
+    companyId: record.companyId || undefined,
+    providerName: record.providerName,
+    title: record.title,
+    category: record.category,
+    description: record.description,
+    price: record.price,
+    currency: record.currency,
+    billingModel: record.billingModel,
+    deliveryDays: record.deliveryDays,
+    location: record.location,
+    imageKey: record.imageKey || undefined,
+    featured: false,
+    status: 'active',
+    ratingAvg: 0,
+    reviewCount: 0,
+    createdAt: serverTimestamp(),
+    updatedAt: serverTimestamp(),
   });
-  writeLocalDb(db);
   return serviceId;
 }
 
@@ -447,9 +630,9 @@ export async function createJob(
   employerId: string,
   payload: Omit<Job, 'jobId' | 'employerId' | 'status' | 'createdAt' | 'updatedAt'>
 ): Promise<string> {
-  const db = readLocalDb();
+  const localDb = readLocalDb();
   const jobId = makeId('job');
-  db.jobs.unshift({
+  const record: Job = {
     jobId,
     employerId,
     companyId: payload.companyId || '',
@@ -467,8 +650,29 @@ export async function createJob(
     status: 'open',
     createdAt: nowIso(),
     updatedAt: nowIso(),
+  };
+  localDb.jobs.unshift(record);
+  writeLocalDb(localDb);
+
+  await persistPublicDoc('jobs', jobId, employerId, {
+    jobId: record.jobId,
+    employerId: record.employerId,
+    companyId: record.companyId || undefined,
+    companyName: record.companyName,
+    title: record.title,
+    department: record.department,
+    location: record.location,
+    remoteType: record.remoteType,
+    employmentType: record.employmentType,
+    salaryMin: record.salaryMin,
+    salaryMax: record.salaryMax,
+    currency: record.currency,
+    description: record.description,
+    requirements: record.requirements || undefined,
+    status: 'open',
+    createdAt: serverTimestamp(),
+    updatedAt: serverTimestamp(),
   });
-  writeLocalDb(db);
   return jobId;
 }
 
@@ -479,9 +683,9 @@ export async function applyToJob(
   coverNote: string,
   portfolioUrl?: string
 ): Promise<string> {
-  const db = readLocalDb();
+  const localDb = readLocalDb();
   const applicationId = makeId('app');
-  db.jobApplications.unshift({
+  localDb.jobApplications.unshift({
     applicationId,
     jobId: job.jobId,
     jobTitle: job.title.slice(0, 140),
@@ -494,7 +698,7 @@ export async function applyToJob(
     createdAt: nowIso(),
     updatedAt: nowIso(),
   });
-  db.notifications.unshift({
+  localDb.notifications.unshift({
     notificationId: makeId('ntf'),
     userId: job.employerId,
     senderId: applicantId,
@@ -506,7 +710,7 @@ export async function applyToJob(
     createdAt: nowIso(),
     updatedAt: nowIso(),
   });
-  writeLocalDb(db);
+  writeLocalDb(localDb);
   return applicationId;
 }
 
@@ -514,9 +718,9 @@ export async function createProject(
   clientId: string,
   payload: Omit<FreelanceProject, 'projectId' | 'clientId' | 'status' | 'createdAt' | 'updatedAt'>
 ): Promise<string> {
-  const db = readLocalDb();
+  const localDb = readLocalDb();
   const projectId = makeId('prj');
-  db.projects.unshift({
+  const record: FreelanceProject = {
     projectId,
     clientId,
     clientName: payload.clientName.trim().slice(0, 120),
@@ -531,8 +735,26 @@ export async function createProject(
     status: 'open',
     createdAt: nowIso(),
     updatedAt: nowIso(),
+  };
+  localDb.projects.unshift(record);
+  writeLocalDb(localDb);
+
+  await persistPublicDoc('projects', projectId, clientId, {
+    projectId: record.projectId,
+    clientId: record.clientId,
+    clientName: record.clientName,
+    title: record.title,
+    category: record.category,
+    description: record.description,
+    budgetMin: record.budgetMin,
+    budgetMax: record.budgetMax,
+    currency: record.currency,
+    deadline: record.deadline || undefined,
+    skills: record.skills && record.skills.length > 0 ? record.skills : undefined,
+    status: 'open',
+    createdAt: serverTimestamp(),
+    updatedAt: serverTimestamp(),
   });
-  writeLocalDb(db);
   return projectId;
 }
 
@@ -544,9 +766,9 @@ export async function submitBid(
   deliveryDays: number,
   proposal: string
 ): Promise<string> {
-  const db = readLocalDb();
+  const localDb = readLocalDb();
   const bidId = makeId('bid');
-  db.bids.unshift({
+  localDb.bids.unshift({
     bidId,
     projectId: project.projectId,
     projectTitle: project.title.slice(0, 140),
@@ -561,7 +783,7 @@ export async function submitBid(
     createdAt: nowIso(),
     updatedAt: nowIso(),
   });
-  db.notifications.unshift({
+  localDb.notifications.unshift({
     notificationId: makeId('ntf'),
     userId: project.clientId,
     senderId: freelancerId,
@@ -573,7 +795,7 @@ export async function submitBid(
     createdAt: nowIso(),
     updatedAt: nowIso(),
   });
-  writeLocalDb(db);
+  writeLocalDb(localDb);
   return bidId;
 }
 
@@ -581,9 +803,9 @@ export async function createPartnership(
   ownerId: string,
   payload: Omit<Partnership, 'partnershipId' | 'ownerId' | 'status' | 'createdAt' | 'updatedAt'>
 ): Promise<string> {
-  const db = readLocalDb();
+  const localDb = readLocalDb();
   const partnershipId = makeId('prt');
-  db.partnerships.unshift({
+  const record: Partnership = {
     partnershipId,
     ownerId,
     companyId: payload.companyId || '',
@@ -598,8 +820,26 @@ export async function createPartnership(
     status: 'open',
     createdAt: nowIso(),
     updatedAt: nowIso(),
+  };
+  localDb.partnerships.unshift(record);
+  writeLocalDb(localDb);
+
+  await persistPublicDoc('partnerships', partnershipId, ownerId, {
+    partnershipId: record.partnershipId,
+    ownerId: record.ownerId,
+    companyId: record.companyId || undefined,
+    companyName: record.companyName,
+    title: record.title,
+    partnershipType: record.partnershipType,
+    region: record.region,
+    investmentRange: record.investmentRange,
+    currency: record.currency,
+    description: record.description,
+    imageKey: record.imageKey || undefined,
+    status: 'open',
+    createdAt: serverTimestamp(),
+    updatedAt: serverTimestamp(),
   });
-  writeLocalDb(db);
   return partnershipId;
 }
 
