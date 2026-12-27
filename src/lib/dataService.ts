@@ -440,7 +440,41 @@ export async function fetchCompanies(maxCount = 50): Promise<Company[]> {
 }
 
 export async function fetchReviewsForTarget(targetType: Review['targetType'], targetId: string): Promise<Review[]> {
-  return readLocalDb().reviews.filter((r) => r.targetType === targetType && r.targetId === targetId);
+  const local = readLocalDb().reviews.filter((r) => r.targetType === targetType && r.targetId === targetId);
+  try {
+    const q = query(
+      collection(db, 'reviews'),
+      where('targetType', '==', targetType),
+      where('targetId', '==', targetId),
+      limit(50)
+    );
+    const snap = await getDocs(q);
+    if (!snap.empty) {
+      return snap.docs.map((d) => {
+        const data = d.data() as Record<string, unknown>;
+        const ts = (v: unknown) =>
+          v && typeof v === 'object' && 'toDate' in v && typeof (v as { toDate: () => Date }).toDate === 'function'
+            ? (v as { toDate: () => Date }).toDate().toISOString()
+            : typeof v === 'string'
+              ? v
+              : nowIso();
+        return {
+          reviewId: String(data.reviewId || d.id),
+          targetType: (data.targetType as Review['targetType']) || targetType,
+          targetId: String(data.targetId || targetId),
+          authorId: String(data.authorId || ''),
+          authorName: String(data.authorName || 'Verified User'),
+          rating: Math.max(1, Math.min(5, Number(data.rating) || 5)),
+          comment: String(data.comment || ''),
+          createdAt: ts(data.createdAt),
+          updatedAt: ts(data.updatedAt),
+        };
+      });
+    }
+  } catch {
+    // Fallback to local cache when offline or unauthenticated
+  }
+  return local;
 }
 
 export async function fetchPublicProfiles(maxCount = 30): Promise<PublicProfile[]> {
@@ -901,20 +935,40 @@ export async function createReview(
   authorName: string,
   payload: { targetType: Review['targetType']; targetId: string; rating: number; comment: string }
 ): Promise<string> {
-  const db = readLocalDb();
   const reviewId = makeId('rev');
-  db.reviews.unshift({
+  const cleanName = (authorName.trim() || 'User').slice(0, 100);
+  const cleanRating = Math.max(1, Math.min(5, Math.round(payload.rating)));
+  const cleanComment = payload.comment.trim().slice(0, 1200);
+  if (cleanName.length < 2) throw new Error('Reviewer name must be at least 2 characters.');
+  if (cleanComment.length < 5) throw new Error('Review comment must be at least 5 characters.');
+
+  if (auth.currentUser && auth.currentUser.uid === authorId) {
+    await setDoc(doc(db, 'reviews', reviewId), {
+      reviewId,
+      targetType: payload.targetType,
+      targetId: payload.targetId,
+      authorId,
+      authorName: cleanName,
+      rating: cleanRating,
+      comment: cleanComment,
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    });
+  }
+
+  const dbLocal = readLocalDb();
+  dbLocal.reviews.unshift({
     reviewId,
     targetType: payload.targetType,
     targetId: payload.targetId,
     authorId,
-    authorName: authorName.slice(0, 100),
-    rating: Math.max(1, Math.min(5, Math.round(payload.rating))),
-    comment: payload.comment.trim().slice(0, 1200),
+    authorName: cleanName,
+    rating: cleanRating,
+    comment: cleanComment,
     createdAt: nowIso(),
     updatedAt: nowIso(),
   });
-  writeLocalDb(db);
+  writeLocalDb(dbLocal);
   return reviewId;
 }
 
